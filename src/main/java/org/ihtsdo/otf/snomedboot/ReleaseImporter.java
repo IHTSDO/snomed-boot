@@ -214,6 +214,19 @@ public class ReleaseImporter {
 		private static final Pattern DATE_EXTRACT_PATTERN = Pattern.compile("[^\\t]*\\t([^\\t]*)\t.*");
 		private static final Pattern LEGACY_IDENTIFIER_DATE_EXTRACT_PATTERN = Pattern.compile("[^\\t]*\\t[^\\t]*\\t([^\\t]*)\t.*");
 
+		/**
+		 * Optional release package type tag directly after the content type of core component files, used by the new file
+		 * naming convention, e.g. sct2_ConceptEdition_Full_INT_20270701.txt. Files without the tag (legacy naming) are still
+		 * matched. Refset files keep their content type and carry the tag in the content sub type instead, before the
+		 * release type, e.g. der2_cRefset_DICOMLanguageEditionSnapshot-en_INT_20240701.txt, which the refset patterns
+		 * already match.
+		 */
+		static final String PACKAGE_TYPE_TAG = "(Edition|Extension|Derivative)?";
+		// Start of the content sub type element, before the release type, e.g. "_Language" in "_LanguageSnapshot-en"
+		private static final String CONTENT_SUB_TYPE_SUMMARY = "_[^_]*";
+		// Optional language code after the release type, then the rest of the file name, e.g. "-en_INT_20270701.txt"
+		private static final String OPTIONAL_LANGUAGE_CODE_AND_REST = "(-[a-zA-Z\\-]*)?_.*";
+
 		private ImportRun(ComponentFactoryProvider componentFactoryProvider) {
 			executorService = Executors.newCachedThreadPool();
 			this.componentFactoryProvider = componentFactoryProvider;
@@ -440,23 +453,23 @@ public class ReleaseImporter {
 		static void collectReleaseFile(Path file, String fileType, ReleaseFiles releaseFiles) {
 			final String fileName = file.getFileName().toString();
 			if (fileName.endsWith(".txt")) {
-				if (fileName.matches("x?(sct|rel)2_Concept_[^_]*" + fileType + "_.*")) {
+				if (fileName.matches("x?(sct|rel)2_Concept" + PACKAGE_TYPE_TAG + CONTENT_SUB_TYPE_SUMMARY + fileType + "_.*")) {
 					releaseFiles.addConceptPath(file);
-				} else if (fileName.matches("x?(sct|rel)2_Description_[^_]*" + fileType + "(-[a-zA-Z\\-]*)?_.*")) {
+				} else if (fileName.matches("x?(sct|rel)2_Description" + PACKAGE_TYPE_TAG + CONTENT_SUB_TYPE_SUMMARY + fileType + OPTIONAL_LANGUAGE_CODE_AND_REST)) {
 					releaseFiles.addDescriptionPath(file);
-				} else if (fileName.matches("x?(sct|rel)2_TextDefinition_[^_]*" + fileType + "(-[a-zA-Z\\-]*)?_.*")) {
+				} else if (fileName.matches("x?(sct|rel)2_TextDefinition" + PACKAGE_TYPE_TAG + CONTENT_SUB_TYPE_SUMMARY + fileType + OPTIONAL_LANGUAGE_CODE_AND_REST)) {
 					releaseFiles.addTextDefinitionPath(file);
-				} else if (fileName.matches("x?(sct|rel)2_Relationship_[^_]*" + fileType + "_.*")) {
+				} else if (fileName.matches("x?(sct|rel)2_Relationship" + PACKAGE_TYPE_TAG + CONTENT_SUB_TYPE_SUMMARY + fileType + "_.*")) {
 					releaseFiles.addRelationshipPath(file);
-				} else if (fileName.matches("x?(sct|rel)2_RelationshipConcreteValues_[^_]*" + fileType + "_.*")) {
+				} else if (fileName.matches("x?(sct|rel)2_RelationshipConcreteValues" + PACKAGE_TYPE_TAG + CONTENT_SUB_TYPE_SUMMARY + fileType + "_.*")) {
 					releaseFiles.addConcreteRelationshipPath(file);
-				} else if (fileName.matches("x?(sct|rel)2_StatedRelationship_[^_]*" + fileType + "_.*")) {
+				} else if (fileName.matches("x?(sct|rel)2_StatedRelationship" + PACKAGE_TYPE_TAG + CONTENT_SUB_TYPE_SUMMARY + fileType + "_.*")) {
 					releaseFiles.addStatedRelationshipPath(file);
-				} else if (fileName.matches("x?(sct|rel)2_Identifier_[^_]*" + fileType + "_.*")) {
+				} else if (fileName.matches("x?(sct|rel)2_Identifier" + PACKAGE_TYPE_TAG + CONTENT_SUB_TYPE_SUMMARY + fileType + "_.*")) {
 					releaseFiles.addIdentifierPath(file);
 				} else if (fileName.matches("x?(sct|rel)2_sRefset_.*OWL.*[^_]*" + fileType + "_.*")) {
 					releaseFiles.addRefsetPath(file);
-				} else if (fileName.matches("x?(der|rel)2_[sci]*Refset_[^_]*" + fileType + "(-[a-zA-Z\\-]*)?_.*")) {
+				} else if (fileName.matches("x?(der|rel)2_[sci]*Refset" + CONTENT_SUB_TYPE_SUMMARY + fileType + OPTIONAL_LANGUAGE_CODE_AND_REST)) {
 					releaseFiles.addRefsetPath(file);
 				} else if ((fileName.matches("x?der2_.*") || fileName.matches("x?(sct|rel)2_.*")) && fileName.contains(fileType)) {
 					logger.info("RF2 release filename not recognised '{}'. This file will not be loaded.", fileName);

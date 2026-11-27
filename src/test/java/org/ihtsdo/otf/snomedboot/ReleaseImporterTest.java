@@ -10,8 +10,12 @@ import org.snomed.otf.snomedboot.testutil.ZipUtil;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.Assert.*;
 
@@ -243,6 +247,103 @@ public class ReleaseImporterTest {
 		releaseFiles = new ReleaseFiles();
 		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_TextDefinition_Snapshot-en-GB_GB1000000_20181031.txt").toPath(), "Snapshot", releaseFiles);
 		assertEquals(1, releaseFiles.getTextDefinitionPaths().size());
+	}
+
+	@Test
+	public void testCollectReleaseFileWithPackageType() {
+		ReleaseFiles releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_ConceptEdition_Full_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("xsct2_ConceptExtension_Full_BE1000172_20270701.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_ConceptDerivative_Full_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		assertEquals(3, releaseFiles.getConceptPaths().size());
+
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_DescriptionEdition_Full-en_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_DescriptionExtension_Snapshot-en-GB_GB1000000_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		assertEquals(2, releaseFiles.getDescriptionPaths().size());
+
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_TextDefinitionEdition_Full-en_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		assertEquals(1, releaseFiles.getTextDefinitionPaths().size());
+
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_StatedRelationshipEdition_Full_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		assertEquals(1, releaseFiles.getStatedRelationshipPaths().size());
+
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_RelationshipEdition_Full_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		assertEquals(1, releaseFiles.getRelationshipPaths().size());
+
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_RelationshipConcreteValuesEdition_Full_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		assertEquals(1, releaseFiles.getConcreteRelationshipPaths().size());
+
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_IdentifierEdition_Delta_INT_20270701.txt").toPath(), "Delta", releaseFiles);
+		assertEquals(1, releaseFiles.getIdentifierPaths().size());
+
+		// Refset files keep their content type and carry the tag before the release type
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cRefset_DICOMLanguageEditionSnapshot-en_INT_20240701.txt").toPath(), "Snapshot", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_sRefset_OWLExpressionEditionSnapshot_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cRefset_AssociationEditionSnapshot_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_Refset_SimpleExtensionSnapshot_BE1000172_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cissccRefset_MRCMAttributeDomainDerivativeSnapshot_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		assertEquals(5, releaseFiles.getRefsetPaths().size());
+
+		// Refset files do not take the tag after the content type
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cRefsetEdition_LanguageSnapshot-en_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_sRefsetEdition_OWLExpressionSnapshot_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		assertEquals(0, releaseFiles.getRefsetPaths().size());
+
+		// Only a known package type, directly after the content type
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_ConceptRelease_Full_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_Concept_Edition_Full_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("Edition_sct2_Concept_Full_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		assertEquals(0, releaseFiles.getConceptPaths().size());
+
+		// Wrong release type
+		releaseFiles = new ReleaseFiles();
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_ConceptEdition_Full_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		assertEquals(0, releaseFiles.getConceptPaths().size());
+	}
+
+	@Test
+	public void testLoadSnapshotWithPackageTypeInFileNames() throws ReleaseImportException, IOException {
+		Path legacyNamed = Paths.get("src/test/resources/SnomedCT_MiniRF2_Base_snapshot");
+		Path packageTypeNamed = Files.createTempDirectory("SnomedCT_MiniRF2_Base_snapshot_package_type");
+		try (Stream<Path> files = Files.walk(legacyNamed)) {
+			for (Path file : files.filter(Files::isRegularFile).toList()) {
+				// e.g. sct2_Concept_Snapshot_INT_20210131.txt -> sct2_ConceptEdition_Snapshot_INT_20210131.txt
+				// and sct2_sRefset_OWLAxiomSnapshot_INT_20210131.txt -> sct2_sRefset_OWLAxiomEditionSnapshot_INT_20210131.txt
+				String name = file.getFileName().toString();
+				String renamed = name.contains("Refset_")
+						? name.replaceFirst("(Full|Snapshot|Delta)", "Edition$1")
+						: name.replaceFirst("^(x?(sct|der)2_[^_]+)_", "$1Edition_");
+				Path target = packageTypeNamed.resolve(legacyNamed.relativize(file)).resolveSibling(renamed);
+				Files.createDirectories(target.getParent());
+				Files.copy(file, target);
+			}
+		}
+
+		TestComponentFactory legacyFactory = new TestComponentFactory();
+		new ReleaseImporter().loadSnapshotReleaseFiles(new FileInputStream(ZipUtil.zipDirectoryRemovingCommentsAndBlankLines(legacyNamed.toString())),
+				LoadingProfile.complete, legacyFactory, true);
+
+		TestComponentFactory packageTypeFactory = new TestComponentFactory();
+		new ReleaseImporter().loadSnapshotReleaseFiles(new FileInputStream(ZipUtil.zipDirectoryRemovingCommentsAndBlankLines(packageTypeNamed.toString())),
+				LoadingProfile.complete, packageTypeFactory, true);
+
+		assertEquals(11, packageTypeFactory.getConceptLines().size());
+		assertEquals(legacyFactory.getConceptLines(), packageTypeFactory.getConceptLines());
+		assertEquals(legacyFactory.getDescriptionLines().size(), packageTypeFactory.getDescriptionLines().size());
+		assertEquals(legacyFactory.getRelationshipLines().size(), packageTypeFactory.getRelationshipLines().size());
+		assertEquals(legacyFactory.getConcreteRelationshipLines().size(), packageTypeFactory.getConcreteRelationshipLines().size());
+		assertEquals(legacyFactory.getRefsetMemberLines().size(), packageTypeFactory.getRefsetMemberLines().size());
+		assertEquals(legacyFactory.getIdentifierLines().size(), packageTypeFactory.getIdentifierLines().size());
+		assertFalse(packageTypeFactory.getRefsetMemberLines().isEmpty());
 	}
 
 	@Test
