@@ -215,13 +215,13 @@ public class ReleaseImporter {
 		private static final Pattern LEGACY_IDENTIFIER_DATE_EXTRACT_PATTERN = Pattern.compile("[^\\t]*\\t[^\\t]*\\t([^\\t]*)\t.*");
 
 		/**
-		 * Optional release package type tag directly after the content type of core component files, used by the new file
-		 * naming convention, e.g. sct2_ConceptEdition_Full_INT_20270701.txt. Files without the tag (legacy naming) are still
-		 * matched. Refset files keep their content type and carry the tag in the content sub type instead, before the
-		 * release type, e.g. der2_cRefset_DICOMLanguageEditionSnapshot-en_INT_20240701.txt, which the refset patterns
-		 * already match.
+		 * Optional release package type tag directly after the content type, used by the new file naming convention in
+		 * core component and refset files alike, e.g. sct2_ConceptEdition_Full_INT_20270701.txt and
+		 * der2_RefsetEdition_SimpleFull_INT_20261001.txt. Files without the tag (legacy naming) are still matched.
 		 */
 		static final String PACKAGE_TYPE_TAG = "(Edition|Extension|Derivative)?";
+		// The end of the content type of a refset file, with or without the package type tag, e.g. "Refset_" or "RefsetEdition_"
+		private static final List<String> REFSET_CONTENT_TYPE_ENDS = List.of("Refset_", "RefsetEdition_", "RefsetExtension_", "RefsetDerivative_");
 		// Start of the content sub type element, before the release type, e.g. "_Language" in "_LanguageSnapshot-en"
 		private static final String CONTENT_SUB_TYPE_SUMMARY = "_[^_]*";
 		// Optional language code after the release type, then the rest of the file name, e.g. "-en_INT_20270701.txt"
@@ -450,6 +450,10 @@ public class ReleaseImporter {
 			return combinedReleaseFiles;
 		}
 
+		static boolean isRefsetFile(String fileName) {
+			return REFSET_CONTENT_TYPE_ENDS.stream().anyMatch(fileName::contains);
+		}
+
 		static void collectReleaseFile(Path file, String fileType, ReleaseFiles releaseFiles) {
 			final String fileName = file.getFileName().toString();
 			if (fileName.endsWith(".txt")) {
@@ -467,9 +471,9 @@ public class ReleaseImporter {
 					releaseFiles.addStatedRelationshipPath(file);
 				} else if (fileName.matches("x?(sct|rel)2_Identifier" + PACKAGE_TYPE_TAG + CONTENT_SUB_TYPE_SUMMARY + fileType + "_.*")) {
 					releaseFiles.addIdentifierPath(file);
-				} else if (fileName.matches("x?(sct|rel)2_sRefset_.*OWL.*[^_]*" + fileType + "_.*")) {
+				} else if (fileName.matches("x?(sct|rel)2_sRefset" + PACKAGE_TYPE_TAG + "_.*OWL.*[^_]*" + fileType + "_.*")) {
 					releaseFiles.addRefsetPath(file);
-				} else if (fileName.matches("x?(der|rel)2_[sci]*Refset" + CONTENT_SUB_TYPE_SUMMARY + fileType + OPTIONAL_LANGUAGE_CODE_AND_REST)) {
+				} else if (fileName.matches("x?(der|rel)2_[sci]*Refset" + PACKAGE_TYPE_TAG + CONTENT_SUB_TYPE_SUMMARY + fileType + OPTIONAL_LANGUAGE_CODE_AND_REST)) {
 					releaseFiles.addRefsetPath(file);
 				} else if ((fileName.matches("x?der2_.*") || fileName.matches("x?(sct|rel)2_.*")) && fileName.contains(fileType)) {
 					logger.info("RF2 release filename not recognised '{}'. This file will not be loaded.", fileName);
@@ -679,7 +683,7 @@ public class ReleaseImporter {
 					final String[] fieldNames = header.split("\\t");
 					final int columns = fieldNames.length;
 					// Allow refsets to have empty values in last columns. "line.split" does not return the empty values so we need a minColumns.
-					final Integer minColumns = fileName.toString().contains("Refset_") ? 6 : null;
+					final Integer minColumns = isRefsetFile(fileName.toString()) ? 6 : null;
 					if (columns < 5) {
 						throw new ReleaseImportException(format("Invalid RF2 content. Less than five tab separated columns found in first line of %s.", fileName));
 					}

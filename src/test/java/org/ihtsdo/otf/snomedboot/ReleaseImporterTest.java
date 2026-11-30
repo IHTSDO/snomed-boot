@@ -282,20 +282,24 @@ public class ReleaseImporterTest {
 		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_IdentifierEdition_Delta_INT_20270701.txt").toPath(), "Delta", releaseFiles);
 		assertEquals(1, releaseFiles.getIdentifierPaths().size());
 
-		// Refset files keep their content type and carry the tag before the release type
+		// Refset files also carry the tag directly after the content type
 		releaseFiles = new ReleaseFiles();
-		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cRefset_DICOMLanguageEditionSnapshot-en_INT_20240701.txt").toPath(), "Snapshot", releaseFiles);
-		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_sRefset_OWLExpressionEditionSnapshot_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
-		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cRefset_AssociationEditionSnapshot_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
-		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_Refset_SimpleExtensionSnapshot_BE1000172_20270701.txt").toPath(), "Snapshot", releaseFiles);
-		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cissccRefset_MRCMAttributeDomainDerivativeSnapshot_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_RefsetEdition_SimpleFull_INT_20261001.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_RefsetExtension_163381000267102SimpleFull_KR1000267_20261215.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cRefsetEdition_LanguageFull-en_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_sRefsetEdition_OWLExpressionFull_INT_20270701.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cissccRefsetDerivative_MRCMAttributeDomainFull_INT_20270701.txt").toPath(), "Full", releaseFiles);
 		assertEquals(5, releaseFiles.getRefsetPaths().size());
 
-		// Refset files do not take the tag after the content type
+		// Only a known package type, directly after the refset content type
 		releaseFiles = new ReleaseFiles();
-		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_cRefsetEdition_LanguageSnapshot-en_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
-		ReleaseImporter.ImportRun.collectReleaseFile(new File("sct2_sRefsetEdition_OWLExpressionSnapshot_INT_20270701.txt").toPath(), "Snapshot", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_RefsetRelease_SimpleFull_INT_20261001.txt").toPath(), "Full", releaseFiles);
+		ReleaseImporter.ImportRun.collectReleaseFile(new File("der2_Refset_Edition_SimpleFull_INT_20261001.txt").toPath(), "Full", releaseFiles);
 		assertEquals(0, releaseFiles.getRefsetPaths().size());
+
+		assertTrue(ReleaseImporter.ImportRun.isRefsetFile("der2_RefsetEdition_SimpleFull_INT_20261001.txt"));
+		assertTrue(ReleaseImporter.ImportRun.isRefsetFile("der2_cRefset_LanguageSnapshot-en_INT_20250101.txt"));
+		assertFalse(ReleaseImporter.ImportRun.isRefsetFile("sct2_ConceptEdition_Full_INT_20270701.txt"));
 
 		// Only a known package type, directly after the content type
 		releaseFiles = new ReleaseFiles();
@@ -317,11 +321,9 @@ public class ReleaseImporterTest {
 		try (Stream<Path> files = Files.walk(legacyNamed)) {
 			for (Path file : files.filter(Files::isRegularFile).toList()) {
 				// e.g. sct2_Concept_Snapshot_INT_20210131.txt -> sct2_ConceptEdition_Snapshot_INT_20210131.txt
-				// and sct2_sRefset_OWLAxiomSnapshot_INT_20210131.txt -> sct2_sRefset_OWLAxiomEditionSnapshot_INT_20210131.txt
+				// and sct2_sRefset_OWLAxiomSnapshot_INT_20210131.txt -> sct2_sRefsetEdition_OWLAxiomSnapshot_INT_20210131.txt
 				String name = file.getFileName().toString();
-				String renamed = name.contains("Refset_")
-						? name.replaceFirst("(Full|Snapshot|Delta)", "Edition$1")
-						: name.replaceFirst("^(x?(sct|der)2_[^_]+)_", "$1Edition_");
+				String renamed = name.replaceFirst("^(x?(sct|der)2_[^_]+)_", "$1Edition_");
 				Path target = packageTypeNamed.resolve(legacyNamed.relativize(file)).resolveSibling(renamed);
 				Files.createDirectories(target.getParent());
 				Files.copy(file, target);
